@@ -19,13 +19,22 @@ import factsRoutes from "./routes/history/FactsRoutes.js";
 const app = express();
 
 
+const allowedOrigins = [
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "http://192.168.66.252:5173",
+  "https://yobarnomasoz.tj",
+  "https://www.yobarnomasoz.tj",
+];
+
 app.use(cors({
-  origin: [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://192.168.66.252:5173",
-    "https://front-end-production-b1bd.up.railway.app"
-  ]
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(new Error("Not allowed by CORS"));
+  },
 }));
 
 
