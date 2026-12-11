@@ -1,3 +1,5 @@
+
+import tests from "../data/tests.js";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -5,28 +7,11 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const testsFile = path.join(
-  __dirname,
-  "../data/tests.js"
-);
+const testsFile = path.join(__dirname, "../data/tests.js");
 
-const readTestsFile = () => {
-  const content = fs.readFileSync(testsFile, "utf-8");
-
-  const match = content.match(
-    /const\s+tests\s*=\s*([\s\S]*?);\s*export\s+default\s+tests/
-  );
-
-  if (!match) {
-    throw new Error("Формати tests.js нодуруст аст");
-  }
-
-  return Function(`"use strict"; return (${match[1]})`)();
-};
-
-const writeTestsFile = (tests) => {
+const writeTestsFile = (updatedTests) => {
   const content = `const tests = ${JSON.stringify(
-    tests,
+    updatedTests,
     null,
     2
   )};
@@ -37,49 +22,51 @@ export default tests;
   fs.writeFileSync(testsFile, content, "utf-8");
 };
 
-const flattenTests = (tests) => {
+const getTests = () => {
+  return JSON.parse(JSON.stringify(tests));
+};
+
+const flattenTests = (data) => {
   const result = [];
 
-  Object.entries(tests).forEach(
-    ([technology, questions]) => {
-      questions.forEach((question, index) => {
-        result.push({
-          id: `${technology.toLowerCase()}-${index + 1}`,
-          technology,
-          question: question.question,
-          options: question.options,
-          answer: question.answer,
-          explanation: question.explanation || "",
-        });
+  Object.entries(data).forEach(([technology, questions]) => {
+    if (!Array.isArray(questions)) return;
+
+    questions.forEach((question, index) => {
+      result.push({
+        id: question.id ?? `${technology.toLowerCase()}-${index + 1}`,
+        technology,
+        question: question.question,
+        options: question.options,
+        answer: question.answer,
+        explanation: question.explanation || "",
       });
-    }
-  );
+    });
+  });
 
   return result;
 };
 
 export const getAllTestsController = (req, res) => {
   try {
-    const tests = readTestsFile();
-
-    let result = flattenTests(tests);
+    let result = flattenTests(getTests());
 
     const { technology } = req.query;
 
     if (technology) {
       result = result.filter(
         (test) =>
-          test.technology.toLowerCase() ===
-          technology.toLowerCase()
+          test.technology.toLowerCase() === technology.toLowerCase()
       );
     }
 
-    res.status(200).json(result);
+    return res.status(200).json(result);
   } catch (error) {
     console.error("Get tests error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Хатогӣ ҳангоми гирифтани тестҳо",
+      error: error.message,
     });
   }
 };
@@ -87,9 +74,7 @@ export const getAllTestsController = (req, res) => {
 export const getTestByIdController = (req, res) => {
   try {
     const { id } = req.params;
-
-    const tests = readTestsFile();
-    const allTests = flattenTests(tests);
+    const allTests = flattenTests(getTests());
 
     const test = allTests.find(
       (item) => String(item.id) === String(id)
@@ -101,11 +86,11 @@ export const getTestByIdController = (req, res) => {
       });
     }
 
-    res.status(200).json(test);
+    return res.status(200).json(test);
   } catch (error) {
     console.error("Get test error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Хатогӣ ҳангоми гирифтани тест",
     });
   }
@@ -113,23 +98,11 @@ export const getTestByIdController = (req, res) => {
 
 export const createTestController = (req, res) => {
   try {
-    const {
-      technology,
-      question,
-      options,
-      answer,
-      explanation,
-    } = req.body;
+    const { technology, question, options, answer, explanation } = req.body;
 
-    if (!technology) {
+    if (!technology || !question) {
       return res.status(400).json({
-        message: "Технология ҳатмист",
-      });
-    }
-
-    if (!question) {
-      return res.status(400).json({
-        message: "Савол ҳатмист",
+        message: "Технология ва савол ҳатмист",
       });
     }
 
@@ -139,37 +112,34 @@ export const createTestController = (req, res) => {
       });
     }
 
-    const tests = readTestsFile();
+    const currentTests = getTests();
 
-    if (!tests[technology]) {
-      tests[technology] = [];
+    if (!Array.isArray(currentTests[technology])) {
+      currentTests[technology] = [];
     }
 
     const newQuestion = {
+      id: Date.now(),
       question,
       options,
       answer: Number(answer) || 0,
       explanation: explanation || "",
     };
 
-    tests[technology].push(newQuestion);
+    currentTests[technology].push(newQuestion);
+    writeTestsFile(currentTests);
 
-    writeTestsFile(tests);
-
-    const index = tests[technology].length - 1;
-
-    res.status(201).json({
+    return res.status(201).json({
       message: "Тест бомуваффақият илова шуд",
       test: {
-        id: `${technology.toLowerCase()}-${index + 1}`,
-        technology,
         ...newQuestion,
+        technology,
       },
     });
   } catch (error) {
     console.error("Create test error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Хатогӣ ҳангоми илова кардани тест",
     });
   }
@@ -178,24 +148,11 @@ export const createTestController = (req, res) => {
 export const updateTestController = (req, res) => {
   try {
     const { id } = req.params;
+    const { technology, question, options, answer, explanation } = req.body;
 
-    const {
-      technology,
-      question,
-      options,
-      answer,
-      explanation,
-    } = req.body;
-
-    if (!technology) {
+    if (!technology || !question) {
       return res.status(400).json({
-        message: "Технология ҳатмист",
-      });
-    }
-
-    if (!question) {
-      return res.status(400).json({
-        message: "Савол ҳатмист",
+        message: "Технология ва савол ҳатмист",
       });
     }
 
@@ -205,9 +162,8 @@ export const updateTestController = (req, res) => {
       });
     }
 
-    const tests = readTestsFile();
-
-    const allTests = flattenTests(tests);
+    const currentTests = getTests();
+    const allTests = flattenTests(currentTests);
 
     const oldTest = allTests.find(
       (test) => String(test.id) === String(id)
@@ -219,13 +175,10 @@ export const updateTestController = (req, res) => {
       });
     }
 
-    const oldTechnology = oldTest.technology;
+    const oldQuestions = currentTests[oldTest.technology];
 
-    const oldIndex = tests[oldTechnology].findIndex(
-      (item) =>
-        item.question === oldTest.question &&
-        JSON.stringify(item.options) ===
-          JSON.stringify(oldTest.options)
+    const oldIndex = oldQuestions.findIndex(
+      (item) => String(item.id) === String(oldTest.id)
     );
 
     if (oldIndex === -1) {
@@ -235,37 +188,38 @@ export const updateTestController = (req, res) => {
     }
 
     const updatedQuestion = {
+      ...oldQuestions[oldIndex],
       question,
       options,
       answer: Number(answer) || 0,
       explanation: explanation || "",
     };
 
-    if (oldTechnology === technology) {
-      tests[oldTechnology][oldIndex] = updatedQuestion;
+    if (oldTest.technology === technology) {
+      oldQuestions[oldIndex] = updatedQuestion;
     } else {
-      tests[oldTechnology].splice(oldIndex, 1);
+      oldQuestions.splice(oldIndex, 1);
 
-      if (!tests[technology]) {
-        tests[technology] = [];
+      if (!Array.isArray(currentTests[technology])) {
+        currentTests[technology] = [];
       }
 
-      tests[technology].push(updatedQuestion);
+      currentTests[technology].push(updatedQuestion);
     }
 
-    writeTestsFile(tests);
+    writeTestsFile(currentTests);
 
-    res.status(200).json({
+    return res.status(200).json({
       message: "Тест бомуваффақият таҳрир шуд",
       test: {
-        technology,
         ...updatedQuestion,
+        technology,
       },
     });
   } catch (error) {
     console.error("Update test error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Хатогӣ ҳангоми таҳрири тест",
     });
   }
@@ -274,9 +228,8 @@ export const updateTestController = (req, res) => {
 export const deleteTestController = (req, res) => {
   try {
     const { id } = req.params;
-
-    const tests = readTestsFile();
-    const allTests = flattenTests(tests);
+    const currentTests = getTests();
+    const allTests = flattenTests(currentTests);
 
     const test = allTests.find(
       (item) => String(item.id) === String(id)
@@ -288,13 +241,10 @@ export const deleteTestController = (req, res) => {
       });
     }
 
-    const technologyTests = tests[test.technology];
+    const questions = currentTests[test.technology];
 
-    const index = technologyTests.findIndex(
-      (item) =>
-        item.question === test.question &&
-        JSON.stringify(item.options) ===
-          JSON.stringify(test.options)
+    const index = questions.findIndex(
+      (item) => String(item.id) === String(test.id)
     );
 
     if (index === -1) {
@@ -303,18 +253,17 @@ export const deleteTestController = (req, res) => {
       });
     }
 
-    technologyTests.splice(index, 1);
+    questions.splice(index, 1);
+    writeTestsFile(currentTests);
 
-    writeTestsFile(tests);
-
-    res.status(200).json({
+    return res.status(200).json({
       message: "Тест бомуваффақият нест карда шуд",
     });
   } catch (error) {
     console.error("Delete test error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Хатогӣ ҳангоми нест кардани тест",
     });
   }
-};      
+};
