@@ -494,45 +494,47 @@ export const verifyCode = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(saved.password, 10);
 
-    const result = await pool.query(
-      `INSERT INTO users (
-        id,
-        name,
-        surename,
-        email,
-        password,
-        img,
-        xp,
-        level,
-        role,
-        programming_direction
-      )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-      RETURNING
-        id,
-        name,
-        surename,
-        email,
-        img,
-        xp,
-        level,
-        role,
-        mistakes,
-        history,
-        programming_direction AS "programmingDirection"`,
-      [
-        randomUUID(),
-        saved.name,
-        saved.surename,
-        saved.email,
-        hashedPassword,
-        image,
-        0,
-        "Beginner",
-        "user",
-        saved.programmingDirection,
-      ]
-    );
+  
+const result = await pool.query(
+  `INSERT INTO users (
+    id,
+    name,
+    surename,
+    email,
+    password,
+    img,
+    xp,
+    level,
+    role,
+    direction
+  )
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+  RETURNING
+    id,
+    name,
+    surename,
+    email,
+    img,
+    xp,
+    level,
+    role,
+    mistakes,
+    history,
+    direction`,
+  [
+    randomUUID(),
+    saved.name,
+    saved.surename,
+    saved.email,
+    hashedPassword,
+    image,
+    0,
+    "Beginner",
+    "user",
+    saved.programmingDirection,
+  ]
+);
+
 
     const user = result.rows[0];
 
