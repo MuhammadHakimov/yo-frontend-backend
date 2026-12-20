@@ -1,5 +1,5 @@
 
-export const books = [
+const books = [
   {
     id: 1,
     title: {
@@ -35,3 +35,5 @@ export const books = [
     file: "/books/python/pyhon2.pdf"
   }
 ];
+
+export default books;
