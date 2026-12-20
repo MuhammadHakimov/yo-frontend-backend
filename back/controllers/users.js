@@ -405,10 +405,8 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { pool } from "../config/db.js";
 
-// Order matters: used so XP never lowers a level earned via the Level Test.
 const LEVEL_ORDER_SQL = "ARRAY['Beginner','Junior','Middle','Senior']::text[]";
 
-// Max XP (Senior threshold): Level Test gives XP = percentage of this value.
 const LEVEL_TEST_MAX_XP = 4700;
 
 const getLevelFromTest = (percentage) => {
