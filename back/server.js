@@ -77,7 +77,9 @@ import channelsRouter from "./routes/channels.js";
 import peopleRoutes from "./routes/history/peopleRoutes.js";
 import historyRoutes from "./routes/history/historyRoutes.js";
 import factsRoutes from "./routes/history/FactsRoutes.js";
-
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import booksRoutes from "./routes/booksRoutes.js";
 const app = express();
 
 app.use(cors({
@@ -123,3 +125,12 @@ const PORT = process.env.PORT || 8000;
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Server: http://localhost:${PORT}`);
 });
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+app.use(
+  "/books",
+  express.static(path.join(__dirname, "uploads/books"))
+);
+
+app.use("/api/books", booksRoutes);
